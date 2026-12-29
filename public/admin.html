@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ניהול – צבירת נקודות למכירה הסינית</title>
+<style>
+:root{--blue:#0d2f8f;--deep:#071a55;--gold:#e2b13c;--gold2:#f6d77a;--black:#0b0b0d;--soft:#c9d5ff;--line:rgba(255,255,255,.18)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -10%,#1d4fd0 0%,var(--blue) 40%,var(--deep) 100%) fixed;color:#fff;font:16px/1.5 "Segoe UI",Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:28px 16px 60px}
+h1{color:var(--gold2);margin:0 0 18px;font-size:32px}
+.card{background:rgba(4,14,50,.6);border:1px solid var(--line);border-radius:20px;padding:22px}
+input{font:inherit;height:48px;border-radius:12px;border:2px solid var(--gold);padding:0 14px;width:min(320px,100%)}
+.btn{min-height:44px;padding:8px 20px;border-radius:999px;border:2px solid var(--gold);font:inherit;font-weight:700;cursor:pointer}
+.gold{background:linear-gradient(180deg,var(--gold2),var(--gold));color:var(--black)}
+.dark{background:var(--black);color:var(--gold2)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.stats{display:flex;gap:14px;flex-wrap:wrap;margin:16px 0}
+.stats div{background:var(--black);border:1px solid var(--gold);border-radius:14px;padding:8px 16px}
+.stats b{display:block;font-size:26px;color:var(--gold2)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+th,td{padding:8px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
+th{color:var(--gold2);position:sticky;top:0;background:var(--deep)}
+td.l{font-size:13px;color:var(--soft)}
+.msg{color:var(--soft);min-height:1.5em}
+.hide{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>ניהול – צבירת נקודות</h1>
+  <form id="login" class="card row" autocomplete="off">
+    <label for="pw">סיסמת מנהלת:</label>
+    <input id="pw" type="password">
+    <button class="btn gold" type="submit">כניסה</button>
+    <span id="msg" class="msg"></span>
+  </form>
+  <section id="data" class="card hide">
+    <div class="row">
+      <input id="q" type="search" placeholder="חיפוש שם או כיתה…">
+      <button class="btn gold" id="csv" type="button">הורדה לאקסל</button>
+      <button class="btn dark" id="refresh" type="button">רענון</button>
+    </div>
+    <div class="stats"><div><b id="sN">0</b>בנות</div><div><b id="sR">0</b>צברו נקודות</div><div><b id="sP">0</b>סה״כ נקודות</div></div>
+    <div class="scroll"><table><thead><tr><th>#</th><th>שם</th><th>כיתה</th><th>שיעורים</th><th>נקודות</th><th>מספרי שיעורים</th></tr></thead><tbody id="tb"></tbody></table></div>
+  </section>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+let rows=[],pw='';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function load(){
+  $('msg').textContent='טוענת…';
+  try{
+    const r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})});
+    const j=await r.json();
+    if(j.error){$('msg').textContent=j.error;return false}
+    rows=j.rows.sort((a,b)=>b.points-a.points||a.name.localeCompare(b.name,'he'));
+    $('msg').textContent='';$('login').classList.add('hide');$('data').classList.remove('hide');render();return true;
+  }catch(e){$('msg').textContent='אין חיבור לשרת.'}
+}
+function render(){
+  const q=$('q').value.trim();
+  const list=q?rows.filter(r=>(r.name+' '+r.cls).includes(q)):rows;
+  $('sN').textContent=rows.length;$('sR').textContent=rows.filter(r=>r.count).length;$('sP').textContent=rows.reduce((t,r)=>t+r.points,0);
+  $('tb').innerHTML=list.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.name)}</td><td>${esc(r.cls)}</td><td>${r.count}</td><td><b>${r.points}</b></td><td class="l">${esc(r.lessons.join(', '))}</td></tr>`).join('');
+}
+$('login').addEventListener('submit',e=>{e.preventDefault();pw=$('pw').value;$('pw').value='';load()});
+$('q').addEventListener('input',render);
+$('refresh').onclick=load;
+$('csv').onclick=()=>{
+  const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const csv='\ufeff'+[['שם','כיתה','מספר שיעורים','נקודות','שיעורים'].map(q).join(','),...rows.map(r=>[r.name,r.cls,r.count,r.points,r.lessons.join(' ')].map(q).join(','))].join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='נקודות מכירה סינית.csv';a.click();
+};
+}
+</script>
+</body>
+</html>
